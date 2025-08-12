@@ -1,0 +1,194 @@
+import 'package:flutter/material.dart';
+
+void main() => runApp(ScooterRentalApp());
+
+class ScooterRentalApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Electric Scooter Rental',
+      theme: ThemeData(
+        primarySwatch: Colors.blue,
+      ),
+      home: ScooterHomePage(),
+    );
+  }
+}
+
+class Scooter {
+  final String id;
+  final String model;
+  final double latitude;
+  final double longitude;
+  bool isAvailable;
+
+  Scooter({
+    required this.id,
+    required this.model,
+    required this.latitude,
+    required this.longitude,
+    this.isAvailable = true,
+  });
+}
+
+class ScooterRentalService {
+  final List<Scooter> _scooters = [
+    Scooter(id: '1', model: 'Xiaomi M365', latitude: 55.7558, longitude: 37.6173),
+    Scooter(id: '2', model: 'Segway Ninebot', latitude: 55.7550, longitude: 37.6200),
+    Scooter(id: '3', model: 'Bird One', latitude: 55.7540, longitude: 37.6150),
+  ];
+
+  Scooter? _currentRental;
+
+  Future<List<Scooter>> getAvailableScooters() async {
+    await Future.delayed(Duration(seconds:1));
+    return _scooters.where((scooter) => scooter.isAvailable).toList();
+  }
+
+  Future<bool> rentScooter(String scooterId) async {
+    await Future.delayed(Duration(seconds:1));
+    try {
+      final scooter = _scooters.firstWhere((s) => s.id == scooterId);
+      if (scooter.isAvailable) {
+        scooter.isAvailable = false;
+        _currentRental = scooter;
+        print('Scooter ${scooter.model} has been rented.');
+        return true;
+      } else {
+        print('Scooter is not available.');
+        return false;
+      }
+    } catch (e) {
+      print('Scooter not found.');
+      return false;
+    }
+  }
+
+  Future<void> endRental() async {
+    if (_currentRental != null) {
+      await Future.delayed(Duration(seconds:1));
+      _currentRental!.isAvailable = true;
+      print('Rental ended for ${_currentRental!.model}.');
+      _currentRental = null;
+    } else {
+      print('No active rental.');
+    }
+  }
+
+  Scooter? getCurrentRental() => _currentRental;
+}
+
+class ScooterHomePage extends StatefulWidget {
+  @override
+  _ScooterHomePageState createState() => _ScooterHomePageState();
+}
+
+class _ScooterHomePageState extends State<ScooterHomePage> {
+  final rentalService = ScooterRentalService();
+
+  List<Scooter> availableScooters = [];
+  bool isLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    fetchAvailableScooters();
+  }
+
+  Future<void> fetchAvailableScooters() async {
+    setState(() { isLoading = true; });
+    availableScooters = await rentalService.getAvailableScooters();
+    setState(() { isLoading = false; });
+  }
+
+  Future<void> rentScooter(String id) async {
+    bool success = await rentalService.rentScooter(id);
+    if (success) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Scooter rented successfully!')),
+      );
+      await fetchAvailableScooters();
+      setState(() {}); 
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to rent scooter.')),
+      );
+    }
+  }
+
+  Future<void> endCurrentRental() async {
+    await rentalService.endRental();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Rental ended.')),
+    );
+    await fetchAvailableScooters();
+    setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final currentRental = rentalService.getCurrentRental();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Electric Scooter Rental'),
+        actions: [
+          if (currentRental != null)
+            IconButton(
+              icon: Icon(Icons.stop),
+              tooltip: 'End Rental',
+              onPressed: () => endCurrentRental(),
+            ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            if (currentRental != null)
+              Card(
+                color: Colors.green[100],
+                child: ListTile(
+                  title: Text('Currently Rented'),
+                  subtitle:
+                      Text('${currentRental.model} (ID: ${currentRental.id})'),
+                ),
+              ),
+            SizedBox(height:20),
+            Text(
+              'Available Scooters:',
+              style: TextStyle(fontSize:18, fontWeight:'bold'),
+            ),
+            SizedBox(height:10),
+            Expanded(
+              child: isLoading
+                  ? Center(child:CircularProgressIndicator())
+                  : availableScooters.isEmpty
+                      ? Center(child:text('No scooters available'))
+                      : ListView.builder(
+                          itemCount: availableScooters.length,
+                          itemBuilder:(context, index){
+                            final scooter=availableScooters[index];
+                            return Card(
+                              child:
+                                ListTile(
+                                  title:text('${scooter.model}'),
+                                  subtitle:text('ID:${scooter.id}'),
+                                  trailing:
+                                    ElevatedButton(
+                                      child:text('Rent'),
+                                      onPressed:
+                                        () => rentScooter(scooter.id),
+                                       ),
+                                     ),
+                                   );
+                                 },
+                               ),
+                             ),
+                           ],
+                         ),
+                       ),
+                     );
+                   }
+                 }
+          
